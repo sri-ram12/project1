@@ -22,43 +22,30 @@ export interface Profile {
   email: string;
   role: Role;
   full_name: string | null;
+  display_name: string | null;
+  bio: string | null;
+  avatar_url: string | null;
 }
 
-export interface Product {
+export interface Post {
   id: number;
-  name: string;
-  description: string | null;
-  price: number;
-  image_url: string | null;
-  category: string | null;
-  stock: number;
-  is_active: boolean;
+  author_id: string;
+  title: string;
+  slug: string;
+  excerpt: string | null;
+  content: string;
+  cover_url: string | null;
+  published: boolean;
   created_at: string;
   updated_at: string;
+  profiles?: Pick<Profile, 'id' | 'display_name' | 'email' | 'avatar_url'>;
 }
 
-export interface OrderItem {
+export interface Comment {
   id: number;
-  order_id: number;
-  product_id: number;
-  name: string;
-  price: number;
-  quantity: number;
-}
-
-export type OrderStatus = 'pending' | 'paid' | 'shipped' | 'delivered' | 'cancelled';
-
-export interface Order {
-  id: number;
-  user_id: string;
-  status: OrderStatus;
-  total: number;
-  shipping_address: string;
+  post_id: number;
+  author_id: string;
+  body: string;
   created_at: string;
-  order_items?: OrderItem[];
-}
-
-export interface CartItem {
-  product: Product;
-  quantity: number;
+  profiles?: Pick<Profile, 'id' | 'display_name' | 'email' | 'avatar_url'>;
 }

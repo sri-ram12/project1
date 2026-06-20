@@ -1,62 +1,46 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 
 export type Route =
-  | { name: 'store' }
-  | { name: 'product'; id: number }
-  | { name: 'cart' }
-  | { name: 'checkout' }
-  | { name: 'orders' }
-  | { name: 'admin' }
-  | { name: 'admin-products' }
-  | { name: 'admin-orders' }
+  | { name: 'home' }
+  | { name: 'post'; slug: string }
+  | { name: 'editor' }
+  | { name: 'editor-edit'; id: number }
+  | { name: 'my-posts' }
   | { name: 'login' }
   | { name: 'signup' };
 
 function parseHash(): Route {
   const hash = window.location.hash.replace(/^#/, '');
   const parts = hash.split('/').filter(Boolean);
-  if (parts.length === 0) return { name: 'store' };
-  const [first, second] = parts;
-  switch (first) {
-    case 'product':
-      return second ? { name: 'product', id: Number(second) } : { name: 'store' };
-    case 'cart':
-      return { name: 'cart' };
-    case 'checkout':
-      return { name: 'checkout' };
-    case 'orders':
-      return { name: 'orders' };
-    case 'admin':
-      if (second === 'products') return { name: 'admin-products' };
-      if (second === 'orders') return { name: 'admin-orders' };
-      return { name: 'admin' };
+  if (parts.length === 0) return { name: 'home' };
+  switch (parts[0]) {
+    case 'post':
+      return parts[1] ? { name: 'post', slug: parts.slice(1).join('/') } : { name: 'home' };
+    case 'editor':
+      return parts[1] ? { name: 'editor-edit', id: Number(parts[1]) } : { name: 'editor' };
+    case 'my-posts':
+      return { name: 'my-posts' };
     case 'login':
       return { name: 'login' };
     case 'signup':
       return { name: 'signup' };
     default:
-      return { name: 'store' };
+      return { name: 'home' };
   }
 }
 
 export function routeToHash(route: Route): string {
   switch (route.name) {
-    case 'store':
+    case 'home':
       return '#/';
-    case 'product':
-      return `#/product/${route.id}`;
-    case 'cart':
-      return '#/cart';
-    case 'checkout':
-      return '#/checkout';
-    case 'orders':
-      return '#/orders';
-    case 'admin':
-      return '#/admin';
-    case 'admin-products':
-      return '#/admin/products';
-    case 'admin-orders':
-      return '#/admin/orders';
+    case 'post':
+      return `#/post/${route.slug}`;
+    case 'editor':
+      return '#/editor';
+    case 'editor-edit':
+      return `#/editor/${route.id}`;
+    case 'my-posts':
+      return '#/my-posts';
     case 'login':
       return '#/login';
     case 'signup':
@@ -72,6 +56,7 @@ function navigate(route: Route, replace = false) {
   } else {
     window.location.hash = hash;
   }
+  window.scrollTo({ top: 0 });
 }
 
 interface RouterContextValue {

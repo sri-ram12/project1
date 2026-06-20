@@ -2,9 +2,6 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase, type Profile, type Role } from './supabase';
 
-// Emails in this list are granted the admin role on first profile creation.
-const ADMIN_EMAILS: string[] = ['admin@store.local'];
-
 interface AuthState {
   session: Session | null;
   user: User | null;
@@ -15,7 +12,7 @@ interface AuthState {
 
 interface AuthContextValue extends AuthState {
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
-  signUp: (email: string, password: string, fullName?: string) => Promise<{ error: string | null }>;
+  signUp: (email: string, password: string, name?: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -23,32 +20,33 @@ interface AuthContextValue extends AuthState {
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 async function ensureProfile(user: User): Promise<Profile> {
+  const cols = 'id, email, role, full_name, display_name, bio, avatar_url';
   const { data: existing } = await supabase
     .from('profiles')
-    .select('id, email, role, full_name')
+    .select(cols)
     .eq('id', user.id)
     .maybeSingle();
 
   if (existing) return existing as Profile;
 
-  const role: Role = ADMIN_EMAILS.includes(user.email ?? '') ? 'admin' : 'user';
+  const name = (user.user_metadata?.full_name as string) ?? (user.user_metadata?.name as string) ?? '';
   const row = {
     id: user.id,
     email: user.email ?? '',
-    role,
-    full_name: (user.user_metadata?.full_name as string) ?? null,
+    role: 'user' as Role,
+    full_name: name || null,
+    display_name: name || user.email?.split('@')[0] || null,
   };
   const { data, error } = await supabase
     .from('profiles')
     .insert(row)
-    .select('id, email, role, full_name')
+    .select(cols)
     .maybeSingle();
 
   if (error || !data) {
-    // Race: another concurrent insert may have won. Re-read.
     const { data: retry } = await supabase
       .from('profiles')
-      .select('id, email, role, full_name')
+      .select(cols)
       .eq('id', user.id)
       .maybeSingle();
     if (retry) return retry as Profile;
@@ -73,21 +71,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         (async () => {
           try {
             const profile = await ensureProfile(session.user);
-            setState({
-              session,
-              user: session.user,
-              profile,
-              role: profile.role,
-              loading: false,
-            });
+            setState({ session, user: session.user, profile, role: profile.role, loading: false });
           } catch {
-            setState({
-              session,
-              user: session.user,
-              profile: null,
-              role: null,
-              loading: false,
-            });
+            setState({ session, user: session.user, profile: null, role: null, loading: false });
           }
         })();
       } else {
@@ -100,21 +86,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (session?.user) {
           try {
             const profile = await ensureProfile(session.user);
-            setState({
-              session,
-              user: session.user,
-              profile,
-              role: profile.role,
-              loading: false,
-            });
+            setState({ session, user: session.user, profile, role: profile.role, loading: false });
           } catch {
-            setState({
-              session,
-              user: session.user,
-              profile: null,
-              role: null,
-              loading: false,
-            });
+            setState({ session, user: session.user, profile: null, role: null, loading: false });
           }
         } else {
           setState({ session: null, user: null, profile: null, role: null, loading: false });
@@ -131,19 +105,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       return { error: error ? error.message : null };
     },
-    async signUp(email, password, fullName) {
+    async signUp(email, password, name) {
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
-        options: { data: { full_name: fullName ?? '' } },
+        options: { data: { full_name: name ?? '' } },
       });
       if (error) return { error: error.message };
       if (data.user) {
-        try {
-          await ensureProfile(data.user);
-        } catch {
-          // Profile will be recreated on next session load.
-        }
+        try { await ensureProfile(data.user); } catch { /* recreated on session */ }
       }
       return { error: null };
     },
