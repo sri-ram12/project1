@@ -18,7 +18,7 @@ export function HomePage() {
     setLoading(true);
     const { data, error } = await supabase
       .from('posts')
-      .select('*, profiles!posts_author_id_fkey(id, display_name, email, avatar_url)')
+      .select('*, profiles!posts_author_id_profiles_fkey(id, display_name, email, avatar_url)')
       .eq('published', true)
       .order('created_at', { ascending: false });
     if (error) {

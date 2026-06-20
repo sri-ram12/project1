@@ -21,7 +21,7 @@ export function PostPage({ slug }: { slug: string }) {
     setLoading(true);
     const { data, error } = await supabase
       .from('posts')
-      .select('*, profiles!posts_author_id_fkey(id, display_name, email, avatar_url)')
+      .select('*, profiles!posts_author_id_profiles_fkey(id, display_name, email, avatar_url)')
       .eq('slug', slug)
       .maybeSingle();
     if (error) {
@@ -35,7 +35,7 @@ export function PostPage({ slug }: { slug: string }) {
     if (data) {
       const { data: cmts } = await supabase
         .from('comments')
-        .select('*, profiles!comments_author_id_fkey(id, display_name, email, avatar_url)')
+        .select('*, profiles!comments_author_id_profiles_fkey(id, display_name, email, avatar_url)')
         .eq('post_id', data.id)
         .order('created_at', { ascending: true });
       setComments((cmts ?? []) as Comment[]);
@@ -51,7 +51,7 @@ export function PostPage({ slug }: { slug: string }) {
     const { data, error } = await supabase
       .from('comments')
       .insert({ post_id: post.id, author_id: user.id, body: body.trim() })
-      .select('*, profiles!comments_author_id_fkey(id, display_name, email, avatar_url)')
+      .select('*, profiles!comments_author_id_profiles_fkey(id, display_name, email, avatar_url)')
       .single();
     setPosting(false);
     if (error) return;
