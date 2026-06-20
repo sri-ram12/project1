@@ -35,17 +35,38 @@ export function CheckoutPage() {
       product_id: i.product.id,
       quantity: i.quantity,
     }));
-    const { data, error: rpcError } = await supabase.rpc('place_order', {
-      p_shipping_address: shippingAddress.trim(),
-      p_items: itemsJson,
+
+    const { data: sessionData } = await supabase.auth.getSession();
+    const apiUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/place-order`;
+    const res = await fetch(apiUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${sessionData.session?.access_token ?? ''}`,
+        apikey: import.meta.env.VITE_SUPABASE_ANON_KEY as string,
+      },
+      body: JSON.stringify({ shipping_address: shippingAddress.trim(), items: itemsJson }),
     });
 
-    if (rpcError) {
-      setError(rpcError.message);
+    if (!res.ok) {
+      let msg = `Checkout failed (${res.status})`;
+      try {
+        const errBody = await res.json();
+        if (errBody?.error) msg = errBody.error;
+      } catch {
+        // non-JSON error body
+      }
+      setError(msg);
       setPlacing(false);
       return;
     }
-    const orderId = data as number;
+    const body = await res.json();
+    if (!body?.order_id) {
+      setError('Unexpected response from checkout.');
+      setPlacing(false);
+      return;
+    }
+    const orderId = body.order_id as number;
     clear();
     setSuccess({ orderId });
     setPlacing(false);
